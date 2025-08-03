@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Motion-Control Car Game</title>
+  <style>
+    body {
+      margin: 0;
+      background: #000;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+    }
+    #gameCanvas {
+      display: block;
+      margin: 0 auto;
+      background: #444;
+      border: 2px solid #888;
+    }
+    #score {
+      color: white;
+      font-size: 18px;
+      text-align: center;
+      margin-top: 5px;
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="320" height="480"></canvas>
+<div id="score">Score: 0</div>
+
+<audio id="bgMusic" autoplay loop>
+  <source src="https://cdn.pixabay.com/download/audio/2022/03/27/audio_70c2db8422.mp3?filename=summer-happiness-113334.mp3" type="audio/mpeg" />
+</audio>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreDiv = document.getElementById('score');
+
+const roadWidth = 200;
+const laneCount = 3;
+const laneWidth = roadWidth / laneCount;
+
+let score = 0;
+let gameOver = false;
+
+const playerCar = {
+  width: 50,
+  height: 100,
+  lane: 1,
+  x: 0,
+  y: canvas.height - 120,
+  speed: 5,
+  image: new Image()
+};
+playerCar.image.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgNjAgMTAwIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPgo8cmVjdCB3aWR0aD0iNjAiIGhlaWdodD0iMTAwIiBmaWxsPSJyZWQiLz4KPHJlY3QgeD0iMTAiIHk9IjQwIiB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9IiM4MDAwMDAiLz4KPHJlY3QgeD0iMTUiIHk9IjY1IiB3aWR0aD0iMzAiIGhlaWdodD0iMTAiIGZpbGw9IndoaXRlIi8+CjxjaXJjbGUgY3g9IjIwIiBjeT0iMTAwIiByPSI1IiBmaWxsPSJibGFjayIvPgo8Y2lyY2xlIGN4PSI0MCIgY3k9IjEwMCIgcj0iNSIgZmlsbD0iYmxhY2siLz4KPC9zdmc+';
+
+const enemyCars = [];
+const enemyCarImage = new Image();
+enemyCarImage.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgNjAgMTAwIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPgo8cmVjdCB3aWR0aD0iNjAiIGhlaWdodD0iMTAwIiBmaWxsPSIjMDAwODg4Ii8+CjxyZWN0IHg9IjEwIiB5PSI0MCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiBmaWxsPSIjMDA3N2ZmIi8+CjxyZWN0IHg9IjE1IiB5PSI2NSIgd2lkdGg9IjMwIiBoZWlnaHQ9IjEwIiBmaWxsPSJ3aGl0ZSIvPgo8Y2lyY2xlIGN4PSIyMCIgY3k9IjEwMCIgcj0iNSIgZmlsbD0iYmxhY2siLz4KPGNpcmNsZSBjeD0iNDAiIGN5PSIxMDAiIHI9IjUiIGZpbGw9ImJsYWNrIi8+Cjwvc3ZnPg==';
+
+function drawRoad() {
+  ctx.fillStyle = '#555';
+  const roadX = (canvas.width - roadWidth) / 2;
+  ctx.fillRect(roadX, 0, roadWidth, canvas.height);
+
+  ctx.strokeStyle = 'white';
+  ctx.lineWidth = 3;
+
+  for (let i = 1; i < laneCount; i++) {
+    let x = roadX + i * laneWidth;
+    ctx.setLineDash([20, 20]);
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, canvas.height);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+}
+
+function drawCar(car) {
+  ctx.drawImage(car.image, car.x, car.y, car.width, car.height);
+}
+
+function updatePlayerPosition() {
+  const roadX = (canvas.width - roadWidth) / 2;
+  playerCar.x = roadX + playerCar.lane * laneWidth + (laneWidth - playerCar.width) / 2;
+}
+
+function createEnemyCar() {
+  const lane = Math.floor(Math.random() * laneCount);
+  const roadX = (canvas.width - roadWidth) / 2;
+  const x = roadX + lane * laneWidth + (laneWidth - 50) / 2;
+  enemyCars.push({
+    x: x,
+    y: -120,
+    width: 50,
+    height: 100,
+    speed: 3 + Math.random() * 2
+  });
+}
+
+function drawEnemyCars() {
+  enemyCars.forEach(car => {
+    ctx.drawImage(enemyCarImage, car.x, car.y, car.width, car.height);
+  });
+}
+
+function updateEnemyCars() {
+  enemyCars.forEach(car => {
+    car.y += car.speed;
+  });
+
+  while (enemyCars.length && enemyCars[0].y > canvas.height) {
+    enemyCars.shift();
+    score++;
+    scoreDiv.textContent = `Score: ${score}`;
+  }
+}
+
+function checkCollision() {
+  for (let car of enemyCars) {
+    if (
+      playerCar.x < car.x + car.width &&
+      playerCar.x + playerCar.width > car.x &&
+      playerCar.y < car.y + car.height &&
+      playerCar.y + playerCar.height > car.y
+    ) {
+      gameOver = true;
+    }
+  }
+}
+
+function gameLoop() {
+  if (gameOver) {
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = 'red';
+    ctx.font = '36px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('Game Over!', canvas.width / 2, canvas.height / 2);
+    bgMusic.pause();
+    return;
+  }
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawRoad();
+
+  updatePlayerPosition();
+  drawCar(playerCar);
+
+  drawEnemyCars();
+  updateEnemyCars();
+
+  checkCollision();
+
+  requestAnimationFrame(gameLoop);
+}
+
+function handleOrientation(event) {
+  let tilt = event.gamma;
+
+  if (tilt < -10 && playerCar.lane > 0) {
+    playerCar.lane--;
+  } else if (tilt > 10 && playerCar.lane < laneCount - 1) {
+    playerCar.lane++;
+  }
+}
+
+window.addEventListener("deviceorientation", handleOrientation);
+
+const bgMusic = document.getElementById('bgMusic');
+bgMusic.volume = 0.3;
+bgMusic.play();
+
+createEnemyCar();
+setInterval(createEnemyCar, 2000);
+
+gameLoop();
+</script>
+</body>
+</html>
